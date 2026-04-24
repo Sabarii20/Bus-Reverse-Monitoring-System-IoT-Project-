@@ -1,0 +1,70 @@
+SOURCE CODE
+
+
+#define TRIG_PIN 9
+#define ECHO_PIN 10
+
+
+#define GREEN_LED 11
+#define YELLOW_LED 12
+#define RED_LED 13
+#define BUZZER 7
+
+
+const int SAFE_DIST = 50; const int CAUTION_DIST = 10;
+
+const int WINDOW = 5; long readings[WINDOW]; int idx = 0;
+bool filled = false;
+
+
+void setup() { pinMode(TRIG_PIN, OUTPUT); pinMode(ECHO_PIN, INPUT);
+pinMode(GREEN_LED, OUTPUT); pinMode(YELLOW_LED, OUTPUT); pinMode(RED_LED, OUTPUT); pinMode(BUZZER, OUTPUT);
+digitalWrite(TRIG_PIN, LOW); Serial.begin(9600);
+// init readings
+for (int i=0; i<WINDOW; i++) readings[i] = SAFE_DIST + 1;
+}
+
+
+long measureDistanceRaw() {
+ 
+// trigger pulse digitalWrite(TRIG_PIN, LOW); delayMicroseconds(2); digitalWrite(TRIG_PIN, HIGH); delayMicroseconds(10); digitalWrite(TRIG_PIN, LOW);
+
+unsigned long duration = pulseIn(ECHO_PIN, HIGH, 30000UL); // microseconds if (duration == 0) return -1; // no echo / out of range
+long distance = duration * 0.034 / 2; return distance; // cm
+}
+
+
+long getDistanceFiltered() {
+long d = measureDistanceRaw(); if (d < 0) {
+// treat out-of-range as large distance or ignore
+// store a large value to indicate 'no obstacle detected' d = SAFE_DIST + 10;
+}
+readings[idx] = d;
+idx = (idx + 1) % WINDOW; if (idx == 0) filled = true;
+
+long sum = 0;
+int count = filled ? WINDOW : idx;
+for (int i=0; i<count; i++) sum += readings[i]; return sum / count;
+}
+
+
+void setAllOutputsLow() { digitalWrite(GREEN_LED, LOW);
+ 
+digitalWrite(YELLOW_LED, LOW); digitalWrite(RED_LED, LOW); noTone(BUZZER); digitalWrite(BUZZER, LOW);
+}
+
+
+void loop() {
+long distance = getDistanceFiltered(); Serial.print("Filtered Distance: "); Serial.print(distance);
+Serial.println(" cm"); setAllOutputsLow();
+if (distance >= SAFE_DIST) { digitalWrite(GREEN_LED, HIGH);
+}
+else if (distance >= CAUTION_DIST && distance < SAFE_DIST) { digitalWrite(YELLOW_LED, HIGH);
+}
+else if (distance < CAUTION_DIST && distance > 0) { digitalWrite(RED_LED, HIGH);
+// buzzer pulsed
+tone(BUZZER, 2000); // 2 kHz tone delay(200);
+noTone(BUZZER); delay(200);
+}
+delay(100); // short delay between readings
+}
